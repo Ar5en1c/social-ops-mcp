@@ -50,6 +50,8 @@ You need Node 20.12 or newer. Add only the platforms you use. A platform without
 The package isn't on npm yet. Until it is, build it from a checkout:
 
 ```bash
+git clone https://github.com/Ar5en1c/social-ops-mcp.git
+cd social-ops-mcp
 npm install
 npm run build
 ```

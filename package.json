@@ -3,7 +3,15 @@
   "version": "0.1.0",
   "description": "Approval-gated MCP server for creator and founder socials plus live analytics. Official APIs only, every post is staged first and published only with a one-time approval hash.",
   "license": "MIT",
-  "author": "Kuldeep Singh",
+  "author": "Kuldeep Singh <kponia05@gmail.com>",
+  "homepage": "https://github.com/Ar5en1c/social-ops-mcp#readme",
+  "repository": {
+    "type": "git",
+    "url": "git+https://github.com/Ar5en1c/social-ops-mcp.git"
+  },
+  "bugs": {
+    "url": "https://github.com/Ar5en1c/social-ops-mcp/issues"
+  },
   "type": "module",
   "main": "dist/index.js",
   "bin": {
