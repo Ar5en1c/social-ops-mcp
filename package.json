@@ -1,0 +1,54 @@
+{
+  "name": "social-ops-mcp",
+  "version": "0.1.0",
+  "description": "Approval-gated MCP server for creator and founder socials plus live analytics. Official APIs only, every post is staged first and published only with a one-time approval hash.",
+  "license": "MIT",
+  "author": "Kuldeep Singh",
+  "type": "module",
+  "main": "dist/index.js",
+  "bin": {
+    "social-ops-mcp": "dist/index.js"
+  },
+  "files": [
+    "dist",
+    "README.md",
+    "SETUP.md",
+    "LICENSE",
+    ".env.example"
+  ],
+  "engines": {
+    "node": ">=20.12"
+  },
+  "keywords": [
+    "mcp",
+    "model-context-protocol",
+    "social-media",
+    "analytics",
+    "search-console",
+    "youtube",
+    "instagram",
+    "linkedin",
+    "x",
+    "reddit",
+    "github",
+    "approval"
+  ],
+  "scripts": {
+    "build": "tsc -p tsconfig.build.json && node scripts/postbuild.mjs",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run --maxWorkers=3",
+    "dev": "tsx src/index.ts",
+    "smoke": "node scripts/smoke.mjs",
+    "prepublishOnly": "npm run typecheck && npm test && npm run build"
+  },
+  "dependencies": {
+    "@modelcontextprotocol/sdk": "^1.32.2",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.7",
+    "tsx": "^4.23.15",
+    "typescript": "^5.9.3",
+    "vitest": "^5.1.2"
+  }
+}
