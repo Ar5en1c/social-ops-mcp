@@ -83,6 +83,9 @@ export const xTools: ToolDef[] = [
       const auth = { Authorization: `Bearer ${readToken(ctx)}` };
       const handle = args.username?.replace(/^@/, "").trim();
       if (handle && !/^[A-Za-z0-9_]{1,15}$/.test(handle)) throw new SocialOpsError("That is not a valid X handle.", "bad_argument");
+      if (!handle && !ctx.env.X_ACCESS_TOKEN?.trim()) {
+        throw new SocialOpsError("Pass username when using app-only X_BEARER_TOKEN, or set X_ACCESS_TOKEN for your own account.", "bad_argument");
+      }
       const fields = "public_metrics,created_at,description,verified";
       const user = await request(ctx, PLATFORM, {
         url: handle ? `${API}/users/by/username/${handle}` : `${API}/users/me`,

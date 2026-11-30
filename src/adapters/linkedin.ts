@@ -37,7 +37,7 @@ async function authorUrn(ctx: Ctx): Promise<string> {
 
 const restHeaders = (ctx: Ctx) => ({
   Authorization: `Bearer ${token(ctx)}`,
-  "LinkedIn-Version": ctx.env.LINKEDIN_API_VERSION?.trim() || "202511",
+  "LinkedIn-Version": ctx.env.LINKEDIN_API_VERSION?.trim() || "202611",
   "X-Restli-Protocol-Version": "2.0.0",
 });
 
@@ -129,7 +129,7 @@ export const linkedinTools: ToolDef[] = [
         picture: me.data?.picture,
         author_urn: ctx.env.LINKEDIN_AUTHOR_URN?.trim() || (sub ? `urn:li:person:${sub}` : undefined),
         author_urn_source: ctx.env.LINKEDIN_AUTHOR_URN?.trim() ? "LINKEDIN_AUTHOR_URN" : "token owner",
-        api_version: ctx.env.LINKEDIN_API_VERSION?.trim() || "202511",
+        api_version: ctx.env.LINKEDIN_API_VERSION?.trim() || "202611",
       };
     },
   },

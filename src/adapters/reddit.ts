@@ -65,7 +65,7 @@ async function accessToken(ctx: Ctx): Promise<string> {
   return token;
 }
 
-const userAgent = (ctx: Ctx) => ctx.env.REDDIT_USER_AGENT?.trim() || "social-ops-mcp/0.1 (read-only)";
+const userAgent = (ctx: Ctx) => ctx.env.REDDIT_USER_AGENT?.trim() || "nodejs:social-ops-mcp:v0.1.0 (read-only)";
 
 async function get(ctx: Ctx, path: string, query: Record<string, string | number> = {}) {
   return redditRequest(ctx, {

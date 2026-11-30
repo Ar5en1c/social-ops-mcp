@@ -39,7 +39,11 @@ export const githubTools: ToolDef[] = [
     annotations: READ_ONLY,
     async handler(args: { repo: string; commit_count?: number; include_traffic?: boolean }, ctx) {
       const repo = args.repo.trim().replace(/^https:\/\/github\.com\//, "").replace(/\.git$/, "").replace(/\/$/, "");
-      if (!/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo)) {
+      const [owner, name] = repo.split("/");
+      if (
+        !/^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/.test(repo) ||
+        owner === "." || owner === ".." || name === "." || name === ".."
+      ) {
         throw new SocialOpsError("repo must look like owner/name.", "bad_argument");
       }
       const commits = clampInt(args.commit_count, 0, 30, 5);

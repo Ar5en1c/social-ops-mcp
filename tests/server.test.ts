@@ -118,7 +118,7 @@ describe("repo hygiene", () => {
   it("contains no personal tokens or private paths in tracked config", () => {
     for (const f of files) {
       const text = readFileSync(join(root, f), "utf8");
-      expect(text, f).not.toMatch(/\/Users\/|MasterPlan|KuldeepHQ|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}/);
+      expect(text, f).not.toMatch(/\/Users\/|C:\\Users\\|ghp_[A-Za-z0-9]{20,}|AIza[0-9A-Za-z_-]{30,}/);
     }
   });
 });

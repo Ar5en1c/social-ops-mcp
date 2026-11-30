@@ -83,7 +83,7 @@ Scopes: `openid`, `profile`, `w_member_social`
 2. On the Products tab, add "Sign In with LinkedIn using OpenID Connect" and "Share on LinkedIn".
 3. On the Auth tab open the OAuth token generator, tick the three scopes, and copy the token into `LINKEDIN_ACCESS_TOKEN`. Member tokens last about 60 days.
 4. By default posts go out as the token owner, resolved through the userinfo endpoint. To post as a company Page, set `LINKEDIN_AUTHOR_URN=urn:li:organization:<id>`. That also needs the `w_organization_social` scope and LinkedIn's approval for page posting.
-5. The Posts API wants a `LinkedIn-Version` header in `YYYYMM` form. The built-in default is `202511`. LinkedIn retires old versions after about a year. If you see a version error, set `LINKEDIN_API_VERSION` to a newer month.
+5. The Posts API wants a `LinkedIn-Version` header in `YYYYMM` form. The built-in default is `202611`. LinkedIn retires old versions after about a year. If you see a version error, set `LINKEDIN_API_VERSION` to a newer month.
 
 The server escapes the characters LinkedIn treats as markup (`( ) [ ] { } < > @ | ~ _ * \`) so a post doesn't get cut off mid-sentence. Hashtags stay as typed.
 
