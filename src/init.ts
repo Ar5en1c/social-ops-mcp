@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, lstatSync, mkdirSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseArgs, parseEnv } from "node:util";
 import { loadSettings } from "./config.js";
@@ -237,9 +237,23 @@ export function renderEnvFile(values: Record<string, string>): string {
   return `${lines.join("\n")}\n`;
 }
 
-/** Nearest ancestor (or self) holding a `.git` entry, or undefined. Works for paths that don't exist yet. */
-export function findGitRoot(path: string): string | undefined {
-  let dir = dirname(resolve(path));
+function realpathNearest(target: string): string {
+  let cur = resolve(target);
+  const tail: string[] = [];
+  for (;;) {
+    try {
+      return join(realpathSync(cur), ...tail);
+    } catch {
+      const parent = dirname(cur);
+      if (parent === cur) return resolve(target);
+      tail.unshift(cur.slice(parent.length).replace(/^[/\\]+/, ""));
+      cur = parent;
+    }
+  }
+}
+
+function findGitRootFromDir(startDir: string): string | undefined {
+  let dir = startDir;
   for (;;) {
     try {
       lstatSync(join(dir, ".git"));
@@ -253,8 +267,27 @@ export function findGitRoot(path: string): string | undefined {
   }
 }
 
-/** Create the parent directory (0700) and write the file through a 0600 temp file plus rename. */
+/** Nearest ancestor (or self) holding a `.git` entry, or undefined. Checks both lexical path and resolved realpath (following symlinks). */
+export function findGitRoot(path: string): string | undefined {
+  const lexical = findGitRootFromDir(dirname(resolve(path)));
+  if (lexical) return lexical;
+  const realTarget = realpathNearest(path);
+  return findGitRootFromDir(dirname(realTarget));
+}
+
+function isSymlink(path: string): boolean {
+  try {
+    return lstatSync(path).isSymbolicLink();
+  } catch {
+    return false;
+  }
+}
+
+/** Create the parent directory (0700) and write the file through a 0600 temp file plus rename. Refuses to replace a symlink. */
 export function writeEnvFileSecure(path: string, content: string): void {
+  if (isSymlink(path)) {
+    throw new Error(`Refusing to overwrite symlink ${path}. Pass the real file path with --file instead.`);
+  }
   const dir = dirname(path);
   mkdirSync(dir, { recursive: true, mode: 0o700 });
   const tmp = join(dir, `.env.tmp-${process.pid}-${randomBytes(4).toString("hex")}`);
@@ -454,6 +487,7 @@ export function buildCheckReport(path: string, require: string[]): CheckReport {
   const existing = readExisting(path);
   const gitRoot = findGitRoot(path) ?? null;
   if (gitRoot) problems.push(`The env file is inside a git repository (${gitRoot}). Move it out so it can't be committed.`);
+  if (isSymlink(path)) warnings.push(`${path} is a symlink. Point --file at the real file before running init so the link is not broken.`);
   if (existing.error) problems.push(existing.error);
   else if (!existing.exists) problems.push("The env file does not exist. Run `social-ops-mcp init`.");
 

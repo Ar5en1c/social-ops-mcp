@@ -1,4 +1,4 @@
-import { chmodSync, existsSync, mkdirSync, readFileSync, readdirSync, statSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, readdirSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { parseEnv } from "node:util";
 import { describe, expect, it } from "vitest";
@@ -553,6 +553,37 @@ describe("init --check", () => {
     h.deps.env = { SOCIAL_OPS_ENV_FILE: file };
     expect(await runInit(["--check"], h.deps)).toBe(0);
     expect(h.out.join("\n")).toContain(`Env file: ${file}`);
+  });
+
+  it("catches a symlink pointing into a git repo during --check", async () => {
+    const h = harness();
+    const repo = join(h.home, "myrepo");
+    mkdirSync(join(repo, ".git"), { recursive: true });
+    const realEnv = join(repo, ".env");
+    writeFileSync(realEnv, `SOCIAL_OPS_APPROVAL_SECRET=${STRONG}\nSOCIAL_OPS_DRY_RUN=1\n`, { mode: 0o600 });
+    const linkDir = join(h.home, "outside");
+    mkdirSync(linkDir, { recursive: true });
+    const linkEnv = join(linkDir, ".env");
+    symlinkSync(realEnv, linkEnv);
+
+    const report = buildCheckReport(linkEnv, []);
+    expect(report.ok).toBe(false);
+    expect(report.inside_git_repo).toBeTruthy();
+    expect(report.problems.some((p) => p.includes("inside a git repository"))).toBe(true);
+    expect(report.warnings.some((w) => w.includes("symlink"))).toBe(true);
+    expect(await runInit(["--check", "--file", linkEnv], h.deps)).toBe(1);
+  });
+
+  it("refuses to overwrite a symlink instead of silently replacing it with a regular file", () => {
+    const dir = tempDir();
+    const realEnv = join(dir, "real.env");
+    const linkEnv = join(dir, "link.env");
+    writeFileSync(realEnv, "GITHUB_TOKEN=original\n", { mode: 0o600 });
+    symlinkSync(realEnv, linkEnv);
+
+    expect(() => writeEnvFileSecure(linkEnv, "GITHUB_TOKEN=new\n")).toThrow(/symlink/);
+    expect(lstatSync(linkEnv).isSymbolicLink()).toBe(true);
+    expect(readFileSync(realEnv, "utf8")).toBe("GITHUB_TOKEN=original\n");
   });
 });
 
