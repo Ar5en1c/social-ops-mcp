@@ -32,7 +32,13 @@ async function main(): Promise<void> {
   console.error(`social-ops-mcp ready (state: ${ctx.settings.stateDir}, dry run: ${ctx.settings.dryRun})`);
 }
 
-main().catch((err) => {
-  console.error(`social-ops-mcp failed to start: ${err instanceof Error ? err.message : String(err)}`);
-  process.exit(1);
-});
+// `social-ops-mcp init ...` runs the setup wizard instead of the stdio server.
+if (process.argv[2] === "init") {
+  const { runCli } = await import("./cli-init.js");
+  process.exitCode = await runCli(process.argv.slice(3));
+} else {
+  main().catch((err) => {
+    console.error(`social-ops-mcp failed to start: ${err instanceof Error ? err.message : String(err)}`);
+    process.exit(1);
+  });
+}

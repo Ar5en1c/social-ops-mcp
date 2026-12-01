@@ -1,5 +1,6 @@
 // Live stdio handshake against the built server: initialize, then tools/list, then fail on any missing description.
-import { mkdtempSync, rmSync } from "node:fs";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, rmSync, statSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { Client } from "@modelcontextprotocol/sdk/client/index.js";
@@ -33,7 +34,14 @@ try {
   console.log(`initialize ok: ${info?.name} ${info?.version}`);
   console.log(`tools/list: ${tools.length} tools, ${missing} missing descriptions`);
   console.log(`connector_status call: ${status.isError ? "ERROR" : "ok"}`);
-  process.exitCode = missing === 0 && !status.isError && tools.length > 0 ? 0 : 1;
+  // The init wizard: bootstrap an env file in a temp dir, then check it. Must end up mode 600 and healthy.
+  const cli = new URL("../dist/cli-init.js", import.meta.url).pathname;
+  const envFile = join(stateDir, "init", ".env");
+  execFileSync(process.execPath, [cli, "--non-interactive", "--file", envFile], { stdio: "pipe" });
+  execFileSync(process.execPath, [cli, "--check", "--non-interactive", "--file", envFile], { stdio: "pipe" });
+  const initMode = (statSync(envFile).mode & 0o777).toString(8);
+  console.log(`init bootstrap + check: ok (mode ${initMode})`);
+  process.exitCode = missing === 0 && !status.isError && tools.length > 0 && initMode === "600" ? 0 : 1;
 } catch (err) {
   console.error(`smoke test failed: ${err instanceof Error ? err.message : err}`);
   process.exitCode = 1;

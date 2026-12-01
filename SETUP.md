@@ -4,6 +4,8 @@ Each platform is optional. Set up the ones you use and skip the rest. After any 
 
 Portals and menus change. If a button has moved, the scope names are the part that matters.
 
+The quickest route is `npm run init`, which asks for each value below, writes `~/.social-ops-mcp/.env` with mode 600 and prints the MCP config. This page explains where each value comes from.
+
 Keep tokens out of git. Put them in a dotenv file outside your repos and point `SOCIAL_OPS_ENV_FILE` at it, or paste them into your client's `env` block. Start from [.env.example](.env.example).
 
 ## Google Search Console

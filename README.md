@@ -60,6 +60,27 @@ Then use `node /absolute/path/to/social-ops-mcp/dist/index.js` wherever the exam
 
 Get tokens for the platforms you want from [SETUP.md](SETUP.md), then register the server.
 
+### Guided setup
+
+After `npm run build`, one command sets up the env file for you:
+
+```bash
+npm run init            # or: node dist/cli-init.js, or: node dist/index.js init
+```
+
+It walks through GitHub, Google Cloud (Search Console and YouTube), LinkedIn, Instagram, Reddit (read-only) and X, and skips whatever you don't use. It writes `~/.social-ops-mcp/.env` with mode 600 and refuses any path inside a git repo. If `SOCIAL_OPS_APPROVAL_SECRET` is missing it generates a 32-byte random one. If the file already exists it asks whether to update, rewrite or abort, keeps every value you don't touch, and never prints a secret. At the end it prints the exact MCP config for Claude Code, T3 Code and Antigravity, with `SOCIAL_OPS_ENV_FILE` pointing at the file.
+
+For CI or a smoke test:
+
+```bash
+node dist/cli-init.js --non-interactive                 # create the file with a generated secret, dry run on
+node dist/cli-init.js --check --non-interactive         # read-only health check, exit 1 on problems
+node dist/cli-init.js --check --require github,x --json # fail unless those platforms are configured
+node dist/cli-init.js --print-config                    # just print the client snippets
+```
+
+Use `--file <path>` to point at another env file. (Not `--env-file`: Node swallows that flag itself.)
+
 ### Claude Code
 
 ```bash

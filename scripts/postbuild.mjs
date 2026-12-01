@@ -1,4 +1,6 @@
 import { chmodSync } from "node:fs";
 
-chmodSync(new URL("../dist/index.js", import.meta.url), 0o755);
-console.log("dist/index.js is executable");
+for (const file of ["index.js", "cli-init.js"]) {
+  chmodSync(new URL(`../dist/${file}`, import.meta.url), 0o755);
+  console.log(`dist/${file} is executable`);
+}
