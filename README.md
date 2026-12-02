@@ -35,7 +35,7 @@ Reddit is read-only on purpose. The server can pull a subreddit's live rules and
 | `list_drafts` | read | Lists local drafts and their status. Never shows approval hashes. |
 | `stage_post` | stage | Generic step 1 for x, linkedin, instagram and youtube. |
 | `x_stage_post` | stage | Step 1 for one X post or a thread. |
-| `linkedin_stage_post` | stage | Step 1 for a LinkedIn post, with an optional first comment. |
+| `linkedin_stage_post` | stage | Step 1 for a LinkedIn text or `.mp4` video post, with an optional first comment. |
 | `instagram_stage_post` | stage | Step 1 for an Instagram image or Reel. |
 | `youtube_stage_draft` | stage | Step 1 for a video upload. Private by default. |
 | `discard_draft` | stage | Marks a staged draft as discarded. |
@@ -62,13 +62,14 @@ Get tokens for the platforms you want from [SETUP.md](SETUP.md), then register t
 
 ### Guided setup
 
-After `npm run build`, one command sets up the env file for you:
+After `npm run build`, one command sets up the env file or runs browser OAuth for you:
 
 ```bash
-npm run init            # or: node dist/cli-init.js, or: node dist/index.js init
+node dist/index.js auth           # 1-click localhost OAuth wizard for all platforms (or: auth google, auth x, etc.)
+npm run init                      # or: node dist/cli-init.js, or: node dist/index.js init
 ```
 
-It walks through GitHub, Google Cloud (Search Console and YouTube), LinkedIn, Instagram, Reddit (read-only) and X, and skips whatever you don't use. It writes `~/.social-ops-mcp/.env` with mode 600 and refuses any path inside a git repo. If `SOCIAL_OPS_APPROVAL_SECRET` is missing it generates a 32-byte random one. If the file already exists it asks whether to update, rewrite or abort, keeps every value you don't touch, and never prints a secret. At the end it prints the exact MCP config for Claude Code, T3 Code and Antigravity, with `SOCIAL_OPS_ENV_FILE` pointing at the file.
+Both `auth` and `init` auto-detect the env file in this order: `--file <path>`, `$SOCIAL_OPS_ENV_FILE`, `~/.config/social-ops-mcp/env` (when that file or directory exists), else `~/.social-ops-mcp/.env`. They write mode `600`, refuse any path inside a git repo, auto-generate `SOCIAL_OPS_APPROVAL_SECRET` if missing, and never print secret values. `auth` runs a temporary `http://127.0.0.1:8787/callback` server (configurable with `--port`) for Google (Search Console + YouTube in one consent flow), LinkedIn, X (OAuth 2.0 PKCE with `offline.access` auto-refresh), Instagram, Reddit verification, and `gh auth token` import for GitHub. At the end `init` prints the exact MCP config for Claude Code, T3 Code and Antigravity, with `SOCIAL_OPS_ENV_FILE` pointing at the file.
 
 For CI or a smoke test:
 

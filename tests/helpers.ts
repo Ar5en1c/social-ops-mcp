@@ -11,6 +11,7 @@ export interface Call {
   path: string;
   headers: Record<string, string>;
   body: string | undefined;
+  bytes?: Uint8Array;
   json: any;
 }
 
@@ -31,13 +32,14 @@ export function mockFetch(): MockFetch {
     const method = (init?.method ?? "GET").toUpperCase();
     const headers = Object.fromEntries(Object.entries((init?.headers as Record<string, string>) ?? {}).map(([k, v]) => [k.toLowerCase(), v]));
     const body = typeof init?.body === "string" ? init.body : undefined;
+    const bytes = init?.body instanceof Uint8Array ? init.body : undefined;
     let json: unknown;
     try {
       json = body ? JSON.parse(body) : undefined;
     } catch {
       json = undefined;
     }
-    const call: Call = { method, url, path: new URL(url).pathname, headers, body, json };
+    const call: Call = { method, url, path: new URL(url).pathname, headers, body, ...(bytes ? { bytes } : {}), json };
     calls.push(call);
     for (const r of routes) {
       const hit = typeof r.match === "string" ? url.includes(r.match) : r.match.test(url);

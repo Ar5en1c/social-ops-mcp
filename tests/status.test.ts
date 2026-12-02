@@ -1,6 +1,8 @@
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { describe, expect, it } from "vitest";
 import { redact, SECRET_ENV_NAMES } from "../src/config.js";
-import { callTool, makeCtx } from "./helpers.js";
+import { callTool, makeCtx, tempDir } from "./helpers.js";
 
 const SECRETS: Record<string, string> = Object.fromEntries(SECRET_ENV_NAMES.map((n, i) => [n, `SECRET-VALUE-${i}-do-not-leak-0123456789`]));
 
@@ -71,5 +73,30 @@ describe("secret redaction", () => {
     const err = await callTool(ctx, "github_repo_stats", { repo: "a/b" }).catch((e: Error) => e);
     expect(err.message).toContain("request failed");
     expect(err.message).not.toContain("ghp_realsecretvalue123");
+  });
+});
+
+describe("dry-run clarity and X refresh status", () => {
+  it("clearly flags active SOCIAL_OPS_DRY_RUN and detects MCP config override against SOCIAL_OPS_ENV_FILE", async () => {
+    const envFile = join(tempDir("status-env-"), "env");
+    writeFileSync(envFile, "GITHUB_TOKEN=ghp_123456\n", { mode: 0o600 });
+    const { ctx } = makeCtx({ SOCIAL_OPS_DRY_RUN: "1", SOCIAL_OPS_ENV_FILE: envFile });
+    const r = await callTool(ctx, "connector_status", {});
+    expect(r.warning).toMatch(/DRY RUN IS ACTIVE/);
+    expect(r.warning).toMatch(/overridden by MCP config/);
+    expect(r.server.dry_run).toBe(true);
+    expect(r.server.dry_run_status).toMatch(/ACTIVE/);
+    expect(r.server.dry_run_hint).toMatch(/MCP client config env block/);
+  });
+
+  it("reports X as read+write configured when X_CLIENT_ID and X_REFRESH_TOKEN are set without X_ACCESS_TOKEN", async () => {
+    const { ctx } = makeCtx({ X_CLIENT_ID: "x-client-id-1", X_REFRESH_TOKEN: "x-refresh-secret-123" });
+    const r = await callTool(ctx, "connector_status", { platform: "x" });
+    expect(r.platforms[0]).toMatchObject({
+      platform: "x",
+      status: "configured",
+      can_read: true,
+      can_stage_and_publish: true,
+    });
   });
 });

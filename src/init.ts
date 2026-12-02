@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto";
-import { chmodSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, lstatSync, mkdirSync, readFileSync, realpathSync, renameSync, statSync, unlinkSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, resolve } from "node:path";
 import { parseArgs, parseEnv } from "node:util";
 import { loadSettings } from "./config.js";
@@ -32,6 +32,8 @@ export interface StepSpec {
   /** Plain lines shown before the prompts. */
   guide: string[];
   vars: VarSpec[];
+  /** Additional non-prompted variables rendered in this section (for example OAuth client/refresh credentials written by `auth`). */
+  extraVars?: string[];
   /** Matches an entry of PLATFORMS in status.ts. Steps without one use `doneVars`. */
   platform?: string;
   doneVars?: string[];
@@ -39,7 +41,7 @@ export interface StepSpec {
 
 const GOOGLE_SCOPES_NOTE = "Authorize the scopes in the OAuth Playground (https://developers.google.com/oauthplayground/) with 'Use your own OAuth credentials' ticked and Access type set to Offline.";
 
-const siteUrl = (v: string) =>
+export const siteUrl = (v: string) =>
   /^(sc-domain:[^\s/]+|https?:\/\/\S+)$/.test(v) ? undefined : "Use sc-domain:example.com or a full URL such as https://example.com/";
 const digits = (v: string) => (/^\d{5,30}$/.test(v) ? undefined : "Expected the numeric account id.");
 const urn = (v: string) => (/^urn:li:(person|organization):[A-Za-z0-9_-]+$/.test(v) ? undefined : "Expected urn:li:person:<id> or urn:li:organization:<id>.");
@@ -143,13 +145,14 @@ export const STEPS: StepSpec[] = [
     platform: "x",
     guide: [
       "Create a project and app at https://developer.x.com/en/portal/dashboard, enable OAuth 2.0 with read and write.",
-      "Scopes: tweet.read tweet.write users.read offline.access. User tokens expire after about two hours and are not refreshed here.",
+      "Scopes: tweet.read tweet.write users.read offline.access. Or run `social-ops-mcp auth x` for automatic OAuth + refresh.",
       "An app-only bearer token is enough for read-only lookups of public handles.",
     ],
     vars: [
       { name: "X_ACCESS_TOKEN", label: "X OAuth 2.0 user access token", secret: true },
       { name: "X_BEARER_TOKEN", label: "X app-only bearer token (optional)", secret: true },
     ],
+    extraVars: ["X_CLIENT_ID", "X_CLIENT_SECRET", "X_REFRESH_TOKEN"],
   },
 ];
 
@@ -230,7 +233,9 @@ export function renderEnvFile(values: Record<string, string>): string {
     lines.push("");
   };
   section("Server behaviour", SERVER_VARS);
-  for (const step of STEPS) section(step.name, step.vars.map((v) => v.name));
+  for (const step of STEPS) {
+    section(step.name, [...step.vars.map((v) => v.name), ...(step.extraVars ?? [])]);
+  }
   const rest = Object.keys(values).filter((k) => !used.has(k) && (values[k] ?? "").trim() !== "");
   section("Other variables (kept as found)", rest);
   while (lines.length > 0 && lines[lines.length - 1] === "") lines.pop();
@@ -363,11 +368,12 @@ export class UsageError extends Error {}
 
 export const USAGE = `Usage: social-ops-mcp init [options]
 
-Interactive setup for ~/.social-ops-mcp/.env (mode 600, never inside a git repo).
+Interactive setup for your social-ops-mcp env file (mode 600, never inside a git repo).
 
 Options:
   --file <path>         Use another env file (must be outside any git repo).
-                        Default: $SOCIAL_OPS_ENV_FILE if set, else ~/.social-ops-mcp/.env
+                        Default: $SOCIAL_OPS_ENV_FILE if set, else ~/.config/social-ops-mcp/env
+                        if it or its directory exists, else ~/.social-ops-mcp/.env
   --non-interactive     No prompts. Creates the file with a generated approval secret and
                         dry run on when it is missing. Never changes a value that exists.
   --check               Read-only health check, safe for CI. Combine with --non-interactive.
@@ -443,13 +449,18 @@ export interface InitDeps {
   random?: (n: number) => Buffer;
 }
 
-export function resolveEnvFile(opts: InitOptions, deps: Pick<InitDeps, "home" | "env">): string {
-  const raw = opts.envFile ?? deps.env.SOCIAL_OPS_ENV_FILE?.trim() ?? join(deps.home, ".social-ops-mcp", ".env");
+export function resolveEnvFile(opts: { envFile?: string }, deps: Pick<InitDeps, "home" | "env">): string {
+  const xdgDir = join(deps.home, ".config", "social-ops-mcp");
+  const xdgEnv = join(xdgDir, "env");
+  const raw =
+    opts.envFile?.trim() ||
+    deps.env.SOCIAL_OPS_ENV_FILE?.trim() ||
+    (existsSync(xdgEnv) || existsSync(xdgDir) ? xdgEnv : join(deps.home, ".social-ops-mcp", ".env"));
   const expanded = raw === "~" ? deps.home : raw.startsWith("~/") ? join(deps.home, raw.slice(2)) : raw;
   return isAbsolute(expanded) ? resolve(expanded) : resolve(process.cwd(), expanded);
 }
 
-function readExisting(path: string): { exists: boolean; values: Record<string, string>; error?: string } {
+export function readExisting(path: string): { exists: boolean; values: Record<string, string>; error?: string } {
   let text: string;
   try {
     const st = statSync(path);
@@ -460,6 +471,22 @@ function readExisting(path: string): { exists: boolean; values: Record<string, s
     return { exists: true, values: {}, error: `Could not read ${path}: ${(err as NodeJS.ErrnoException).code ?? "error"}.` };
   }
   return { exists: true, values: parseEnvText(text) };
+}
+
+/** Merge updates into an env file outside any git repo, preserving mode 0600 and all unrelated keys. */
+export function persistEnvUpdates(envFile: string, updates: Record<string, string | undefined>): void {
+  const gitRoot = findGitRoot(envFile);
+  if (gitRoot) {
+    throw new Error(`Refusing to update ${envFile}: sits inside git repository ${gitRoot}.`);
+  }
+  const existing = readExisting(envFile);
+  if (existing.error) throw new Error(existing.error);
+  const merged: Record<string, string> = { ...existing.values };
+  for (const [k, v] of Object.entries(updates)) {
+    if (v === undefined || v.trim() === "") delete merged[k];
+    else merged[k] = v.trim();
+  }
+  writeEnvFileSecure(envFile, renderEnvFile(merged));
 }
 
 const isSet = (values: Record<string, string>, name: string) => (values[name] ?? "").trim() !== "";

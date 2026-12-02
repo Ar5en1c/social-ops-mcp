@@ -74,7 +74,7 @@ export async function runCli(argv: string[]): Promise<number> {
   });
 }
 
-function realpathOrSelf(p: string): string {
+export function realpathOrSelf(p: string): string {
   try {
     return realpathSync(p);
   } catch {

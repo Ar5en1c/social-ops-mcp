@@ -15,6 +15,7 @@ import {
   parseInitArgs,
   quoteEnvValue,
   renderEnvFile,
+  resolveEnvFile,
   runInit,
   secretStrength,
   writeEnvFileSecure,
@@ -610,5 +611,30 @@ describe("snippets and help", () => {
     const h2 = harness();
     expect(await runInit(["--nope"], h2.deps)).toBe(2);
     expect(h2.err.join("\n")).toMatch(/Usage:/);
+  });
+});
+
+describe("env path auto-detection (AUTO-01)", () => {
+  it("resolves --file > $SOCIAL_OPS_ENV_FILE > ~/.config/social-ops-mcp/env (if file or dir exists) > ~/.social-ops-mcp/.env", () => {
+    const home = tempDir("social-ops-auto01-");
+    // 1. Default when nothing exists
+    expect(resolveEnvFile({ envFile: undefined }, { home, env: {} })).toBe(join(home, ".social-ops-mcp", ".env"));
+
+    // 2. ~/.config/social-ops-mcp directory exists -> resolves to ~/.config/social-ops-mcp/env
+    mkdirSync(join(home, ".config", "social-ops-mcp"), { recursive: true });
+    expect(resolveEnvFile({ envFile: undefined }, { home, env: {} })).toBe(join(home, ".config", "social-ops-mcp", "env"));
+
+    // 3. $SOCIAL_OPS_ENV_FILE overrides ~/.config/social-ops-mcp/env
+    const customEnv = join(home, "custom.env");
+    expect(resolveEnvFile({ envFile: undefined }, { home, env: { SOCIAL_OPS_ENV_FILE: customEnv } })).toBe(customEnv);
+
+    // 4. --file overrides $SOCIAL_OPS_ENV_FILE
+    const cliFile = join(home, "cli.env");
+    expect(resolveEnvFile({ envFile: cliFile }, { home, env: { SOCIAL_OPS_ENV_FILE: customEnv } })).toBe(cliFile);
+
+    // 5. Blank $SOCIAL_OPS_ENV_FILE falls through to ~/.config/social-ops-mcp/env
+    expect(resolveEnvFile({ envFile: undefined }, { home, env: { SOCIAL_OPS_ENV_FILE: "   " } })).toBe(
+      join(home, ".config", "social-ops-mcp", "env"),
+    );
   });
 });

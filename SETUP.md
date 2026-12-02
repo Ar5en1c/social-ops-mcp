@@ -4,7 +4,7 @@ Each platform is optional. Set up the ones you use and skip the rest. After any 
 
 Portals and menus change. If a button has moved, the scope names are the part that matters.
 
-The quickest route is `npm run init`, which asks for each value below, writes `~/.social-ops-mcp/.env` with mode 600 and prints the MCP config. This page explains where each value comes from.
+The quickest route is `node dist/index.js auth` (1-click localhost OAuth callback wizard + `gh` CLI token import) or `npm run init`, which writes `$SOCIAL_OPS_ENV_FILE`, `~/.config/social-ops-mcp/env` (if present), or `~/.social-ops-mcp/.env` with mode 600. Pass `--google-client-json <path>` to `auth google` to link Search Console and YouTube in one consent flow. This page explains where each value comes from.
 
 Keep tokens out of git. Put them in a dotenv file outside your repos and point `SOCIAL_OPS_ENV_FILE` at it, or paste them into your client's `env` block. Start from [.env.example](.env.example).
 
@@ -75,9 +75,9 @@ Steps:
 
 ## LinkedIn
 
-Profile check and text posts, with an optional first comment.
+Profile check, text posts and `.mp4` video posts (up to 200 MB via the LinkedIn Videos API with SHA-256 tamper verification), with an optional first comment.
 
-Variables: `LINKEDIN_ACCESS_TOKEN`. Optional: `LINKEDIN_AUTHOR_URN`, `LINKEDIN_API_VERSION`.
+Variables: `LINKEDIN_ACCESS_TOKEN`. Optional: `LINKEDIN_AUTHOR_URN`, `LINKEDIN_API_VERSION`. Run `node dist/index.js auth linkedin` to authorize via `http://127.0.0.1:8787/callback`.
 
 Scopes: `openid`, `profile`, `w_member_social`
 
@@ -93,16 +93,16 @@ The server escapes the characters LinkedIn treats as markup (`( ) [ ] { } < > @ 
 
 Account stats, plus single posts and threads.
 
-Variables: `X_ACCESS_TOKEN` for posting and for reading your own account. `X_BEARER_TOKEN` is optional and allows read-only lookups of any public handle.
+Variables: `X_ACCESS_TOKEN` for posting and for reading your own account. Set `X_CLIENT_ID`, `X_REFRESH_TOKEN` (and optional `X_CLIENT_SECRET`) for automatic token refresh on expiry or HTTP 401 (persisted back to `SOCIAL_OPS_ENV_FILE`). `X_BEARER_TOKEN` is optional and allows read-only lookups of any public handle.
 
 Scopes: `tweet.read`, `tweet.write`, `users.read`, `offline.access`
 
 1. In the [X developer portal](https://developer.x.com/), create a project and an app.
-2. Under user authentication settings, enable OAuth 2.0 with Read and write permissions, and add a callback URL you control.
-3. Run the OAuth 2.0 authorization code flow with PKCE using the scopes above, and put the resulting access token in `X_ACCESS_TOKEN`.
+2. Under user authentication settings, enable OAuth 2.0 with Read and write permissions, and add `http://127.0.0.1:8787/callback` as a callback URL.
+3. Run `node dist/index.js auth x` (OAuth 2.0 + PKCE `S256`) to capture `X_ACCESS_TOKEN` and `X_REFRESH_TOKEN` automatically.
 4. For the optional app-only token, generate a Bearer Token on the app's Keys and tokens page and set `X_BEARER_TOKEN`.
 
-OAuth 2.0 user access tokens expire after about two hours, and this server doesn't refresh them. Generate a new one when posting starts returning 401. What you can read or post depends on your X developer plan.
+OAuth 2.0 user access tokens expire after about two hours; when `X_CLIENT_ID` and `X_REFRESH_TOKEN` are set, this server refreshes and rotates them automatically. What you can read or post depends on your X developer plan.
 
 ## Reddit
 

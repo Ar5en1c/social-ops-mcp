@@ -1,3 +1,5 @@
+import { readFileSync } from "node:fs";
+import { parseEnv } from "node:util";
 import { z } from "zod";
 import { PUBLISH_PLATFORMS } from "./approval.js";
 import { READ_ONLY, type Env, type ToolDef } from "./types.js";
@@ -52,9 +54,10 @@ export const PLATFORMS: PlatformSpec[] = [
   {
     id: "x",
     name: "X",
-    read: [["X_ACCESS_TOKEN"], ["X_BEARER_TOKEN"]],
-    write: [["X_ACCESS_TOKEN"]],
-    note: "Posting needs an OAuth 2.0 user token. An app-only bearer token is enough for reads.",
+    read: [["X_ACCESS_TOKEN"], ["X_CLIENT_ID", "X_REFRESH_TOKEN"], ["X_BEARER_TOKEN"]],
+    write: [["X_ACCESS_TOKEN"], ["X_CLIENT_ID", "X_REFRESH_TOKEN"]],
+    other: ["X_CLIENT_SECRET"],
+    note: "Posting needs an OAuth 2.0 user token (auto-refreshes when X_CLIENT_ID and X_REFRESH_TOKEN are set). An app-only bearer token is enough for reads.",
   },
   {
     id: "reddit",
@@ -76,13 +79,58 @@ export const PLATFORMS: PlatformSpec[] = [
 
 const isSet = (env: Env, name: string) => Boolean(env[name]?.trim());
 const groupDone = (env: Env, g: string[]) => g.every((n) => isSet(env, n));
+const isTruthy = (v: string | undefined) => ["1", "true", "yes"].includes((v ?? "").trim().toLowerCase());
+
+function readEnvFileDryRun(envFile: string | undefined): boolean | undefined {
+  if (!envFile) return undefined;
+  try {
+    const parsed = parseEnv(readFileSync(envFile, "utf8")) as Record<string, string | undefined>;
+    return isTruthy(parsed.SOCIAL_OPS_DRY_RUN);
+  } catch {
+    return undefined;
+  }
+}
+
+function dryRunDiagnostics(env: Env, dryRun: boolean): {
+  dry_run_status: string;
+  dry_run_hint?: string;
+  dry_run_warning?: string;
+} {
+  const envFileDryRun = readEnvFileDryRun(env.SOCIAL_OPS_ENV_FILE?.trim());
+  if (dryRun) {
+    const overriddenByConfig = envFileDryRun === false;
+    const dry_run_warning = overriddenByConfig
+      ? "DRY RUN IS ACTIVE (overridden by MCP config / process environment): publish_approved_draft will NOT post to real platforms."
+      : "DRY RUN IS ACTIVE (SOCIAL_OPS_DRY_RUN=1): publish_approved_draft will simulate publishing and will NOT post to real platforms.";
+    const dry_run_hint = overriddenByConfig
+      ? "SOCIAL_OPS_DRY_RUN is active in the process environment even though it is off or unset in SOCIAL_OPS_ENV_FILE. Remove SOCIAL_OPS_DRY_RUN from your MCP client config env block and restart the client to publish for real."
+      : "To publish for real, unset or set SOCIAL_OPS_DRY_RUN=0 in your env file (and check that no MCP client config env block sets SOCIAL_OPS_DRY_RUN=1), then restart the client.";
+    return {
+      dry_run_status: "ACTIVE (simulation only; nothing is posted)",
+      dry_run_hint,
+      dry_run_warning,
+    };
+  }
+  if (envFileDryRun === true) {
+    return {
+      dry_run_status: "off (live publishing enabled)",
+      dry_run_hint:
+        "SOCIAL_OPS_DRY_RUN is enabled in SOCIAL_OPS_ENV_FILE, but overridden to off in the process environment (likely by an MCP client config env block).",
+    };
+  }
+  return { dry_run_status: "off (live publishing enabled)" };
+}
 
 export function connectorReport(env: Env, settings: { stateDir: string; dryRun: boolean; lintMode: string; ttlMinutes: number }, publishers: string[]) {
+  const dryRunInfo = dryRunDiagnostics(env, settings.dryRun);
   return {
     note: "Only environment variable NAMES are reported, never values.",
+    ...(dryRunInfo.dry_run_warning ? { warning: dryRunInfo.dry_run_warning } : {}),
     server: {
       state_dir: settings.stateDir,
       dry_run: settings.dryRun,
+      dry_run_status: dryRunInfo.dry_run_status,
+      ...(dryRunInfo.dry_run_hint ? { dry_run_hint: dryRunInfo.dry_run_hint } : {}),
       lint_mode: settings.lintMode,
       draft_ttl_minutes: settings.ttlMinutes,
       approval_secret_set: isSet(env, "SOCIAL_OPS_APPROVAL_SECRET"),

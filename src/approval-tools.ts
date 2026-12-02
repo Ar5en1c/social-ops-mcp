@@ -18,6 +18,7 @@ interface GenericStageArgs {
   share_to_feed?: boolean;
   title?: string;
   video_path?: string;
+  video_title?: string;
   tags?: string[];
   privacy_status?: "private" | "unlisted" | "public";
   allow_public?: boolean;
@@ -41,7 +42,8 @@ export const approvalTools: ToolDef[] = [
       media_url: z.string().optional().describe("Instagram only: public https URL of the image or video."),
       share_to_feed: z.boolean().optional().describe("Instagram Reels only: also show in the main feed, default true."),
       title: z.string().optional().describe("YouTube only: the video title, at most 100 characters."),
-      video_path: z.string().optional().describe("YouTube only: path to the local video file."),
+      video_path: z.string().optional().describe("YouTube or LinkedIn: path to the local video file (.mp4 for LinkedIn, max 200 MB)."),
+      video_title: z.string().optional().describe("LinkedIn only: optional title for the attached video (requires video_path)."),
       tags: z.array(z.string()).optional().describe("YouTube only: search tags."),
       privacy_status: z
         .enum(["private", "unlisted", "public"])
@@ -55,7 +57,12 @@ export const approvalTools: ToolDef[] = [
         case "x":
           return stageX(ctx, { text: a.text, thread: a.thread });
         case "linkedin":
-          return stageLinkedIn(ctx, { text: a.text ?? "", first_comment: a.first_comment });
+          return stageLinkedIn(ctx, {
+            text: a.text ?? "",
+            first_comment: a.first_comment,
+            video_path: a.video_path,
+            video_title: a.video_title,
+          });
         case "instagram":
           return stageInstagram(ctx, {
             caption: a.text,
