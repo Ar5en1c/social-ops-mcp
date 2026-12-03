@@ -91,11 +91,11 @@ The server escapes the characters LinkedIn treats as markup (`( ) [ ] { } < > @ 
 
 ## X
 
-Account stats, plus single posts and threads.
+Account stats, bookmarks, plus single posts and threads.
 
-Variables: `X_ACCESS_TOKEN` for posting and for reading your own account. Set `X_CLIENT_ID`, `X_REFRESH_TOKEN` (and optional `X_CLIENT_SECRET`) for automatic token refresh on expiry or HTTP 401 (persisted back to `SOCIAL_OPS_ENV_FILE`). `X_BEARER_TOKEN` is optional and allows read-only lookups of any public handle.
+Variables: `X_ACCESS_TOKEN` for posting, reading your bookmarks, and reading your own account. Set `X_CLIENT_ID`, `X_REFRESH_TOKEN` (and optional `X_CLIENT_SECRET`) for automatic token refresh on expiry or HTTP 401 (persisted back to `SOCIAL_OPS_ENV_FILE`). `X_BEARER_TOKEN` is optional and allows read-only lookups of any public handle.
 
-Scopes: `tweet.read`, `tweet.write`, `users.read`, `offline.access`
+Scopes: `tweet.read`, `tweet.write`, `users.read`, `bookmark.read`, `offline.access`
 
 1. In the [X developer portal](https://developer.x.com/), create a project and an app.
 2. Under user authentication settings, enable OAuth 2.0 with Read and write permissions, and add `http://127.0.0.1:8787/callback` as a callback URL.

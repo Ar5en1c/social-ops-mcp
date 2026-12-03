@@ -145,7 +145,7 @@ export const STEPS: StepSpec[] = [
     platform: "x",
     guide: [
       "Create a project and app at https://developer.x.com/en/portal/dashboard, enable OAuth 2.0 with read and write.",
-      "Scopes: tweet.read tweet.write users.read offline.access. Or run `social-ops-mcp auth x` for automatic OAuth + refresh.",
+      "Scopes: tweet.read tweet.write users.read bookmark.read offline.access. Or run `social-ops-mcp auth x` for automatic OAuth + refresh.",
       "An app-only bearer token is enough for read-only lookups of public handles.",
     ],
     vars: [

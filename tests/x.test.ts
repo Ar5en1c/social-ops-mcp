@@ -178,4 +178,75 @@ describe("x adapter", () => {
     const r = await callTool(ctx, "x_account_stats", {});
     expect(r.account.followers).toBe(42);
   });
+
+  it("fetches authenticated user bookmarks with author expansion, URLs, metrics, pagination and OAuth auto-refresh", async () => {
+    const { ctx, mock } = makeCtx({
+      X_CLIENT_ID: "cid-bm",
+      X_ACCESS_TOKEN: "expired-bm-token",
+      X_REFRESH_TOKEN: "rtok-bm",
+    });
+    mock.on("GET", "/2/users/me", (call) => {
+      expect(new URL(call.url).searchParams.get("user.fields")).toBe("username,name");
+      return { json: { data: { id: "u99", username: "reader", name: "Reader" } } };
+    });
+    mock.on("POST", "/2/oauth2/token", () => ({
+      json: { access_token: "fresh-bm-token", refresh_token: "rtok-bm-2" },
+    }));
+    mock.on("GET", "/2/users/u99/bookmarks", (call) => {
+      if (call.headers.authorization === "Bearer expired-bm-token") {
+        return { status: 401, json: { title: "Unauthorized" } };
+      }
+      const u = new URL(call.url);
+      expect(call.headers.authorization).toBe("Bearer fresh-bm-token");
+      expect(u.searchParams.get("max_results")).toBe("25");
+      expect(u.searchParams.get("pagination_token")).toBe("page-1");
+      expect(u.searchParams.get("expansions")).toBe("author_id");
+      expect(u.searchParams.get("tweet.fields")).toBe("created_at,public_metrics,entities");
+      expect(u.searchParams.get("user.fields")).toBe("username,name");
+      return {
+        json: {
+          data: [
+            {
+              id: "bm-1",
+              author_id: "auth-7",
+              created_at: "2026-12-01T12:00:00Z",
+              text: "Great paper on calibration https://t.co/abc",
+              entities: { urls: [{ url: "https://t.co/abc", expanded_url: "https://arxiv.org/abs/2601.00001" }] },
+              public_metrics: { like_count: 120, retweet_count: 15, reply_count: 4, quote_count: 2, bookmark_count: 50, impression_count: 4200 },
+            },
+          ],
+          includes: {
+            users: [{ id: "auth-7", username: "researcher", name: "Dr. Research" }],
+          },
+          meta: { result_count: 1, next_token: "page-2" },
+        },
+      };
+    });
+
+    const r = await callTool(ctx, "x_bookmarks", { max_results: 25, pagination_token: "page-1" });
+    expect(r.account).toEqual({ id: "u99", username: "reader", name: "Reader" });
+    expect(r.count).toBe(1);
+    expect(r.next_token).toBe("page-2");
+    expect(r.bookmarks).toEqual([
+      {
+        id: "bm-1",
+        url: "https://x.com/researcher/status/bm-1",
+        created_at: "2026-12-01T12:00:00Z",
+        author: { id: "auth-7", username: "researcher", name: "Dr. Research" },
+        text: "Great paper on calibration https://t.co/abc",
+        urls: ["https://arxiv.org/abs/2601.00001"],
+        likes: 120,
+        reposts: 15,
+        replies: 4,
+        quotes: 2,
+        bookmarks: 50,
+        impressions: 4200,
+      },
+    ]);
+  });
+
+  it("x_bookmarks requires OAuth 2.0 user auth and ignores app-only X_BEARER_TOKEN", async () => {
+    const { ctx } = makeCtx({ X_BEARER_TOKEN: "app-bearer-only" });
+    await expect(callTool(ctx, "x_bookmarks", {})).rejects.toThrow(/X_ACCESS_TOKEN/);
+  });
 });

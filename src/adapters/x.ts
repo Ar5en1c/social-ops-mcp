@@ -11,7 +11,7 @@ import { lintOrThrow, requireEnv, round } from "./shared.js";
 
 const PLATFORM = "X";
 const API = "https://api.x.com/2";
-const HINT = "Create an X developer app and generate an OAuth 2.0 user access token with tweet.read, tweet.write and users.read.";
+const HINT = "Create an X developer app and generate an OAuth 2.0 user access token with tweet.read, tweet.write, users.read and bookmark.read.";
 export const MAX_THREAD = 25;
 
 interface XTokenState {
@@ -250,6 +250,81 @@ export const xTools: ToolDef[] = [
           avg_reposts: round(sum((p) => p.reposts) / n),
           avg_replies: round(sum((p) => p.replies) / n),
         },
+      };
+    },
+  },
+  {
+    name: "x_bookmarks",
+    title: "X bookmarks",
+    description:
+      "Read-only. X (Twitter) API v2: fetches the authenticated user's saved X bookmarks (requires OAuth 2.0 user context with bookmark.read, tweet.read, users.read), including expanded author handle/name, URLs, public metrics and pagination next_token.",
+    inputSchema: {
+      max_results: z.number().int().min(5).max(100).optional().describe("How many bookmarks to return per page, 5 to 100, default 20."),
+      pagination_token: z
+        .string()
+        .optional()
+        .describe("Pagination token (next_token) from a previous x_bookmarks response to fetch the next page."),
+    },
+    annotations: READ_ONLY,
+    async handler(args: { max_results?: number; pagination_token?: string }, ctx) {
+      const me = await xRequest(
+        ctx,
+        {
+          url: `${API}/users/me`,
+          query: { "user.fields": "username,name" },
+        },
+        "user",
+      );
+      const u = me.data?.data;
+      if (!u?.id) throw new SocialOpsError("X returned no user for that request.", "not_found");
+      const paginationToken = args.pagination_token?.trim() || undefined;
+      const res = await xRequest(
+        ctx,
+        {
+          url: `${API}/users/${u.id}/bookmarks`,
+          query: {
+            max_results: clampInt(args.max_results, 5, 100, 20),
+            pagination_token: paginationToken,
+            expansions: "author_id",
+            "tweet.fields": "created_at,public_metrics,entities",
+            "user.fields": "username,name",
+          },
+        },
+        "user",
+      );
+      const users = new Map<string, { id: string; username?: string; name?: string }>();
+      for (const user of (res.data?.includes?.users as Record<string, any>[] | undefined) ?? []) {
+        if (user?.id) users.set(String(user.id), { id: String(user.id), username: user.username, name: user.name });
+      }
+      const bookmarks = ((res.data?.data as Record<string, any>[] | undefined) ?? []).map((t) => {
+        const author = t.author_id ? users.get(String(t.author_id)) : undefined;
+        const urls = ((t.entities?.urls as Record<string, any>[] | undefined) ?? [])
+          .map((item) => item.expanded_url ?? item.url)
+          .filter((item): item is string => typeof item === "string" && item.length > 0);
+        return {
+          id: t.id,
+          url: author?.username ? `https://x.com/${author.username}/status/${t.id}` : `https://x.com/i/status/${t.id}`,
+          created_at: t.created_at ?? null,
+          author: author ?? (t.author_id ? { id: String(t.author_id) } : null),
+          text: String(t.text ?? ""),
+          urls,
+          likes: t.public_metrics?.like_count ?? 0,
+          reposts: t.public_metrics?.retweet_count ?? 0,
+          replies: t.public_metrics?.reply_count ?? 0,
+          quotes: t.public_metrics?.quote_count ?? 0,
+          bookmarks: t.public_metrics?.bookmark_count ?? null,
+          impressions: t.public_metrics?.impression_count ?? null,
+        };
+      });
+      return {
+        account: {
+          id: u.id,
+          username: u.username,
+          name: u.name,
+        },
+        bookmarks,
+        count: bookmarks.length,
+        next_token: (res.data?.meta?.next_token as string | undefined) ?? null,
       };
     },
   },

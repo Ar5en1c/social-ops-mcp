@@ -46,7 +46,7 @@ describe("MCP tools/list completeness", () => {
         "connector_status", "stage_post", "publish_approved_draft", "list_drafts", "discard_draft", "lint_copy",
         "gsc_performance", "gsc_sitemaps", "youtube_channel_stats", "youtube_stage_draft",
         "instagram_account_stats", "instagram_stage_post", "linkedin_stage_post", "linkedin_profile_info",
-        "x_stage_post", "x_account_stats", "reddit_subreddit_rules", "reddit_post_metrics", "github_repo_stats",
+        "x_stage_post", "x_account_stats", "x_bookmarks", "reddit_subreddit_rules", "reddit_post_metrics", "github_repo_stats",
       ].sort(),
     );
   });
@@ -56,7 +56,7 @@ describe("MCP tools/list completeness", () => {
     const { tools } = await client.listTools();
     const destructive = tools.filter((t) => t.annotations?.destructiveHint).map((t) => t.name);
     expect(destructive).toEqual(["publish_approved_draft"]);
-    for (const t of tools.filter((t) => /(_stats|_performance|_sitemaps|_rules|_metrics|_info|connector_status|list_drafts|lint_copy)$/.test(t.name))) {
+    for (const t of tools.filter((t) => /(_stats|_bookmarks|_performance|_sitemaps|_rules|_metrics|_info|connector_status|list_drafts|lint_copy)$/.test(t.name))) {
       expect(t.annotations?.readOnlyHint, t.name).toBe(true);
     }
     for (const t of tools.filter((t) => /stage/.test(t.name))) expect(t.annotations?.openWorldHint, t.name).toBe(false);

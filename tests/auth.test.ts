@@ -214,7 +214,7 @@ describe("auth platform flows", () => {
     const authUrl = new URL(h.opened[0]!);
     expect(authUrl.searchParams.get("code_challenge_method")).toBe("S256");
     expect(authUrl.searchParams.get("redirect_uri")).toBe("http://127.0.0.1:9001/callback");
-    expect(authUrl.searchParams.get("scope")).toBe("tweet.read tweet.write users.read offline.access");
+    expect(authUrl.searchParams.get("scope")).toBe("tweet.read tweet.write users.read bookmark.read offline.access");
 
     const saved = parseEnvText(readFileSync(join(h.home, ".social-ops-mcp", ".env"), "utf8"));
     expect(saved).toMatchObject({

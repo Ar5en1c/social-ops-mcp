@@ -28,6 +28,7 @@ Reddit is read-only on purpose. The server can pull a subreddit's live rules and
 | `instagram_account_stats` | read | Followers, recent posts with likes, comments and reach, and the publishing quota. |
 | `linkedin_profile_info` | read | Which member the token belongs to and the author URN posts will use. |
 | `x_account_stats` | read | Followers and recent posts with engagement for you or any public handle. |
+| `x_bookmarks` | read | Your saved X bookmarks with author info, expanded URLs, metrics and pagination. |
 | `reddit_subreddit_rules` | read | Live rules and settings of a subreddit, so you can check them before posting by hand. |
 | `reddit_post_metrics` | read | Score, upvote ratio, comment count and top comments of one post. |
 | `github_repo_stats` | read | Stars, forks, open issues and PRs, recent commits, and traffic if your token can see it. |
