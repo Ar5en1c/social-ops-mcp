@@ -867,6 +867,15 @@ export async function runAuth(argv: string[], deps: AuthDeps): Promise<number> {
   const targets: AuthPlatform[] = opts.platform === "all" ? [...AUTH_PLATFORMS] : [opts.platform];
   const p = deps.prompter;
 
+  let wroteAny = false;
+  const persistProgress = (label: string, keys: string[]): void => {
+    if (keys.length === 0 && !changed.size) return;
+    writeEnvFileSecure(envFile, renderEnvFile(values));
+    wroteAny = true;
+    const perms = filePermissions(envFile);
+    deps.out(`Saved ${label} to ${envFile} (mode ${perms.mode.toString(8)}): ${keys.join(", ")}.`);
+  };
+
   try {
     for (const platform of targets) {
       if (opts.platform === "all") {
@@ -891,7 +900,14 @@ export async function runAuth(argv: string[], deps: AuthDeps): Promise<number> {
             return authInstagram(deps, p, values, opts);
         }
       })();
-      for (const k of updated) changed.add(k);
+      if (updated.length > 0) {
+        const batchKeys = [...updated];
+        if (!wroteAny && changed.has("SOCIAL_OPS_APPROVAL_SECRET") && !batchKeys.includes("SOCIAL_OPS_APPROVAL_SECRET")) {
+          batchKeys.unshift("SOCIAL_OPS_APPROVAL_SECRET");
+        }
+        for (const k of updated) changed.add(k);
+        persistProgress(platform, batchKeys);
+      }
     }
 
     if (changed.size === 0 && existing.exists) {
@@ -899,13 +915,19 @@ export async function runAuth(argv: string[], deps: AuthDeps): Promise<number> {
       return 0;
     }
 
-    writeEnvFileSecure(envFile, renderEnvFile(values));
+    if (!wroteAny) {
+      writeEnvFileSecure(envFile, renderEnvFile(values));
+    }
     const perms = filePermissions(envFile);
     deps.out(`\nWrote ${envFile} (mode ${perms.mode.toString(8)}). Updated: ${[...changed].join(", ") || "none"}.`);
     return 0;
   } catch (err) {
     if (err instanceof InputEnded) {
-      deps.err("Input ended before auth finished. Nothing was written.");
+      deps.err(
+        wroteAny
+          ? `Input ended early. Previously completed platforms were already saved to ${envFile}.`
+          : "Input ended before auth finished. Nothing was written.",
+      );
       return 1;
     }
     const msg = err instanceof Error ? err.message : String(err);
